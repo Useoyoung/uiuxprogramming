@@ -229,6 +229,10 @@ function updateCurrentNav() {
             link.removeAttribute("aria-current");
         }
     });
+
+    const currentLink = document.querySelector('.main-nav a[aria-current="page"]');
+    const pageName = currentLink ? currentLink.textContent.trim() : "홈";
+    document.title = pageName + " | 반려식물 케어 서비스";
 }
 
 window.addEventListener("hashchange", updateCurrentNav);
@@ -239,6 +243,15 @@ menuToggle.addEventListener("click", () =>{
 
     menuToggle.textContent = isOpen ? "메뉴 닫기" : "메뉴 열기"
     menuToggle.setAttribute("aria-expanded", String(isOpen));
+});
+
+document.addEventListener("keydown", (event) => {
+    if (event.key !== "Escape" || !mainNav.classList.contains("is-open")) return;
+
+    mainNav.classList.remove("is-open");
+    menuToggle.textContent = "메뉴 열기";
+    menuToggle.setAttribute("aria-expanded", "false");
+    menuToggle.focus();
 });
 
 navLinks.forEach((link) => {
@@ -276,7 +289,9 @@ function renderPlans() {
         emptyDescription.textContent = filtered
             ? "다른 상태를 선택해보세요."
             : "첫 반려 식물을 설정하면 이곳에서 다시 볼 수 있습니다.";
-        emptyAction.hidden = filtered;
+        emptyAction.hidden = false;
+        emptyAction.textContent = filtered ? "전체 보기" : "정보 입력하거 가기";
+        emptyAction.href = filtered ? "#saved-plants":"#event-practice"
     }
 
     planCount.textContent = String(visiblePlans.length);
@@ -373,8 +388,22 @@ filterButtons.forEach((button) => {
             item.setAttribute("aria-pressed", String(selected));
         });
         renderPlans();
+
+        const count = getVisiblePlans().length;
+        const filterName = button.textContent.trim();
+        archiveStatus.textContent = count > 0
+            ? `${filterName} 정보 ${count}개가 표시됩니다.`
+            : `${filterName} 정보가 없습니다. 다른 조건을 선택해보세요.`;
     });
 });
+
+emptyState.querySelector("a").addEventListener("click", (event) => {
+    if (currentFilter === "all") return;
+    event.preventDefault();
+    const allButton = document.querySelector('[data-filter="all"]');
+    allButton.click();
+    allButton.focus();
+})
 
 planList.addEventListener("click", function (event) {
     /*const button = event.target.closest('button[data-action="open"]');*/
@@ -439,8 +468,16 @@ planList.addEventListener("click", function (event) {
 
     const wasCancelled = selectedPlan.cancelled;
     selectedPlan.cancelled = !wasCancelled;
+    const persisted = savePlans();
+    renderPlans();
+    archiveStatus.textContent = persisted
+        ? `‘${selectedPlan.title}’ 계획을 ${wasCancelled ? "다시 사용할 수 있습니다" : "취소했습니다"}.`
+        : "상태를 현재 화면에서 바꿨지만, 브라우저 저장 공간을 사용할 수 없어 새로고침하면 사라질 수 있습니다.";
+    const nextButton = [...planList.querySelectorAll('button[data-action="toggle"]')].find((item) => item.dataset.id === selectedPlan.id);
+    const selectedFilter = document.querySelector('.filter-button[aria-pressed="true"]');
+    (nextButton || selectedFilter)?.focus();
 
-    if (!savePlans()) {
+    /*if (!savePlans()) {
         selectedPlan.cancelled = wasCancelled;
         archiveStatus.textContent = "취소 상태를 저장하지 못했습니다.";
         return;
@@ -449,7 +486,7 @@ planList.addEventListener("click", function (event) {
     renderPlans();
     archiveStatus.textContent = wasCancelled
         ? `'${selectedPlan.title}' 설정을 다시 사용할 수 있게 바꿨습니다.`
-        : `'${selectedPlan.title}' 설정을 취소했습니다.`;
+        : `'${selectedPlan.title}' 설정을 취소했습니다.`;*/
     /*plantDialogTitle.textContent = selectedPlan.title;
     plantDialogName.textContent = selectedPlan.title;
     plantDialogDuration.textContent = `${selectedPlan.duration}분`;

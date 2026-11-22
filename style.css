@@ -6,6 +6,8 @@
     --lavender: #f9edff;
     --line: #ebe2f0;
     --ink: #271036;
+    --purple: #635bff;
+    --surface: #ffffff;
 }
 
 body{
@@ -29,6 +31,25 @@ footer{
     padding: 0 24px;
     padding-left: 24px;
     padding-right: 24px;
+}
+:focus-visible{
+    outline: 3px solid #b689ff;
+    outline-offset: 3px;
+}
+.skip-link{
+    position: fixed;
+    top: 8px;
+    left: 8px;
+    z-index: 1010;
+    padding: 10px 14px;
+    border: 2px solid var(--purple);
+    border-radius: 8px;
+    background: var(--surface);
+    color: var(--ink);
+    transform: translateY(-160%);
+}
+.skip-link:focus-visible{
+    transform: translateY(0);
 }
 img{
     display: block;
@@ -387,6 +408,21 @@ body.dark #recording-dialog{
     color: #fff;
 }
 
+.hero-image{
+    position: relative;
+}
+.hero-image figcaption{
+    position: absolute;
+    z-index: 2;
+    right: 22px;
+    bottom: 18px;
+    padding: 6px 10px;
+    border-radius: 7px;
+    background: rgba(41, 12, 61, 0.74);
+    color: #fff;
+    font-size: 11px;
+}
+
 .training-flow{
     padding: 24px;
     border: 1px solid #deddea;
@@ -563,6 +599,13 @@ body.dark .training-flow{
     border-color: #635bff;
     background: #635bff;
     color: #ffffff;
+}
+
+.main-nav a[aria-current="page"],
+.filter-button[aria-pressed="true"]{
+    font-weight: 800;
+    text-decoration: underline;
+    text-underline-offset: 6px;
 }
 
 .saved-plants-section {
