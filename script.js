@@ -270,6 +270,79 @@ function getVisiblePlans() {
     });
 }
 
+function createText(tagName, className, text) {
+    const element = document.createElement(tagName);
+    element.className = className;
+    element.textContent = text;
+    return element;
+}
+
+function qnaText(plan) {
+    if (!plan.qna) {
+        return "케어 설정 당일";
+    }
+
+    return plan.qnaCount === "3"
+        ? "키운 지 3일 이상"
+        : `키운 지 ${plan.qnaCount}일`;
+}
+
+function createPlanCard(plan) {
+    const card = document.createElement("li");
+    card.className = plan.cancelled
+        ? "saved-plant-card is-cancelled"
+        : "saved-plant-card";
+    
+        const top = document.createElement("div");
+        top.className = "saved-plant-card-top";
+    const state = createText(
+        "span",
+        "saved-plant-state",
+        plan.cancelled ? "취소됨" : "저장됨"
+    );
+    top.append(state);
+
+    const date = new Date(plan.createdAt);
+    if (!Number.isNaN(date.getTime())) {
+        const dateText = new Intl.DateTimeFormat("ko-KR", {
+            year: "numeric",
+            month: "long",
+            day: "numeric"
+        }).format(date);
+        top.append(createText("time", "plan-date", dateText));
+    }
+    const icon = createText("span", "plan-card-icon", "↗");
+    icon.setAttribute("aria-hidden", "true");
+    card.append(top, icon);
+    card.append(createText("h3", "plan-title", plan.title));
+    card.append(
+        createText(
+            "p",
+            "plan-meta",
+            plan.duration + "분 돌봄 · " + qnaText(plan)
+        ));
+
+    const actions = document.createElement("div");
+    actions.className = "saved-plant-actions";
+
+    const openButton = document.createElement("button");
+    openButton.type = "button";
+    openButton.textContent = "정보 확인";
+    openButton.dataset.action = "open";
+    openButton.dataset.id = plan.id;
+
+    const cancelButton = document.createElement("button");
+    cancelButton.type = "button";
+    cancelButton.textContent = plan.cancelled ? "취소 되돌리기" : "취소하기";
+    cancelButton.dataset.action = "toggle";
+    cancelButton.dataset.id = plan.id;
+
+    actions.append(openButton, cancelButton);
+    card.append(actions);
+
+    return card;
+}
+
 function renderPlans() {
     const visiblePlans = getVisiblePlans();
 
@@ -310,7 +383,8 @@ function renderPlans() {
     planList.hidden = false;*/
 
     visiblePlans.forEach(function (plan) {
-        const card = document.createElement("li");
+        planList.append(createPlanCard(plan));
+        /*const card = document.createElement("li");
         card.className = "saved-plant-card";
 
         card.className = `saved-plant-card${plan.cancelled ? " is-cancelled" : ""}`;
@@ -372,9 +446,9 @@ function renderPlans() {
         actions.className = "saved-plant-actions";
         actions.append(openButton, cancelButton);
 
-        card.append(cardTop, title, info, actions);
+        card.append(cardTop, title, info, actions);*/
         /*card.append(title, info, openButton);*/
-        planList.append(card);
+        /*planList.append(card);*/
     });
 }
 
@@ -466,6 +540,7 @@ planList.addEventListener("click", function (event) {
         return;
     }
 
+    if (button.dataset.action !== "toggle") return;
     const wasCancelled = selectedPlan.cancelled;
     selectedPlan.cancelled = !wasCancelled;
     const persisted = savePlans();
