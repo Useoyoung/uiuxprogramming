@@ -196,13 +196,137 @@ try {
 
 function getFormValues() {
     return {
-        title: formData.title,
+        /*title: formData.title,
         nickname: "",
         duration: formData.duration,
         qna: formData.qna,
-        qnaCount: formData.qnaCount
+        qnaCount: formData.qnaCount*/
+        title: titleInput.value.trim(),
+        nickname: "",
+        duration: durationValues[Number(durationRange.value)],
+        qna: qnaOption.checked,
+        qnaCount: careForm.elements.namedItem("qna-count").value
     };
 }
+
+const draftKey = "plant-care-draft-v1";
+const draftStatus = document.querySelector("#draft-status");
+const draftDiscard = document.querySelector("#draft-discard");
+
+function getDraftValues() {
+    return {
+        ...getFormValues(),
+        step: currentStep
+    };
+}
+
+function hasDraftInput(draft) {
+    return Boolean(draft.title || draft.nickname || draft.duration !== "5" || draft.qna);
+}
+
+function saveDraft() {
+    const draft = getDraftValues();
+    if (!hasDraftInput(draft)) {
+        clearDraft();
+        return;
+    }
+    try {
+        sessionStorage.setItem(draftKey, JSON.stringify(draft));
+        const savedMessage = "작성 내용을 임시 보관했어요.";
+        if (draftStatus.textContent !== savedMessage) {
+            draftStatus.textContent = savedMessage;
+        }
+    } catch {
+        draftStatus.textContent = "작성 내용을 임시 보관하지 못했어요. 새로고침하면 작성 내용이 사라질 수 있어요.";
+    }
+}
+
+careForm.addEventListener("input", saveDraft);
+careForm.addEventListener("change", saveDraft);
+
+function readDraft() {
+    try {
+        const draft = JSON.parse(sessionStorage.getItem(draftKey));
+        if (!draft || typeof draft.title !== "string") {
+            return null;
+        }
+        return draft;
+    } catch {
+        return null;
+    }
+}
+
+function restoreDraft() {
+    const draft = readDraft();
+    if (!draft) return;
+
+    agreeCheck.checked = true;
+    handleAgreeChange();
+
+    titleInput.value = draft.title.slice(0, 60);
+    /*nicknameInput.value = String(draft.nickname || "").slice(0,10);*/
+    updateTitleExperience();
+    /*nicknameCount.textContent = nicknameInput.value.length + " / 10자";*/
+
+    const duration = ["3", "5", "10"]
+        .includes(draft.duration)
+        ? draft.duration : "5";
+    /*careForm.elements.namedItem("duration").value = duration;*/
+    durationRange.value = String(durationValues.indexOf(duration));
+    durationValue.value = duration + "분";
+    qnaOption.checked = draft.qna === true;
+    const count = ["1", "2", "3"]
+        .includes(draft.qnaCount)
+        ? draft.qnaCount : "2";
+    careForm.elements.namedItem("qna-count").value = count;
+    syncQnaOptions();
+
+    formData.title = titleInput.value.trim();
+    formData.duration = duration;
+    formData.qna = qnaOption.checked;
+    formData.qnaCount = count;
+
+    const validStep = Number.isInteger(draft.step)
+        && draft.step >= 0 && draft.step <= 2;
+    const step = validStep && titleInput.value.trim().length >= 2
+        ? draft.step : 0;
+    /*if (step === 2) updateSummary();
+    showStep(step);*/
+    if (step === 2) {
+        summaryTitle.textContent = formData.title;
+        summaryDuration.textContent = formData.duration + "분";
+        summaryQna.textContent = formData.qna
+            ? formData.qnaCount + "일"
+            : "0일";
+    }
+
+    trainingFlow.hidden = false;
+    showStep(step, false);
+    trainingFlow.scrollIntoView({ behavior: "smooth" });
+    draftStatus.textContent = `작성 내용을 불러왔어요. ${step + 1}단계부터 이어서 작성하세요.`;
+    draftDiscard.hidden = false;
+}
+restoreDraft();
+
+function clearDraft() {
+    try { sessionStorage.removeItem(draftKey); }
+    catch { }
+    draftDiscard.hidden = true;
+    draftStatus.textContent = "";
+}
+draftDiscard.addEventListener("click", () => {
+    if(isSubmitting) return;
+    clearDraft();
+    careForm.reset();
+    durationValue.value = "5분";
+    syncQnaOptions();
+    titleError.textContent = "";
+    titleInput.removeAttribute("aria-invalid");
+    updateTitleExperience();
+    /*nicknameCount.textContent = "0 / 10자";*/
+    showStep(0);
+    draftStatus.textContent = "처음부터 입력할 수 있어요.";
+});
 
 function savePlans() {
     try {
@@ -626,7 +750,7 @@ renderPlans();
         item.classList.toggle("is-active", i === index);
     });
 }*/
-function showStep(index) {
+function showStep(index, save = true) {
   currentStep = index;
 
   flowSteps.forEach((step, i) => {
@@ -640,6 +764,8 @@ function showStep(index) {
   const heading = flowSteps[index].querySelector("h3");
   heading.tabIndex = -1;
   heading.focus({ preventScroll: true });
+  /*if (index <= 3) saveDraft();*/
+  if (save && index < 3) saveDraft();
 }
 
 const recordingDialog = document.querySelector("#recording-dialog");
@@ -658,9 +784,20 @@ function revokeRecordingAgreement() {
     agreeCheck.focus();
 }
 
-startButton.addEventListener("click", () => {
+/*startButton.addEventListener("click", () => {
     if (!agreeCheck.checked) return;
     recordingDialog.showModal();
+});*/
+startButton.addEventListener("click", () => {
+    if (!agreeCheck.checked) return;
+
+    trainingFlow.hidden = false;
+    showStep(currentStep, false);
+    trainingFlow.scrollIntoView({ behavior: "smooth" });
+
+    if (currentStep === 0) {
+        titleInput.focus();
+    }
 });
 recordingCancle.addEventListener("click", () => {
     recordingDialog.close();
@@ -794,6 +931,7 @@ function setSubmitState(state, message){
     isSubmitting = state === "loading";
     careForm.setAttribute("aria-busy", String(isSubmitting));
     saveButton.disabled = isSubmitting;
+    draftDiscard.disabled = isSubmitting;
     saveButton.textContent = isSubmitting ? "저장하는 중..." : "설정 완료하기";
     submitStatus.textContent = message;
     submitStatus.classList.toggle("is-success", state === "success");
@@ -819,7 +957,7 @@ function saveCareSettings(){
     }
 
     currentPlanId = plan.id;
-
+    clearDraft();
     renderPlans();
     archiveStatus.textContent = `'${plan.title}' 정보를 저장했습니다.`;
     completeMessage.textContent = `'${plan.title}' 정보를 다시 열어볼 수 있습니다.`;
@@ -827,6 +965,7 @@ function saveCareSettings(){
 }
 
 restartButton.addEventListener("click", () => {
+    clearDraft();
     formData.title = "";
     formData.duration = "5";
     formData.qna = false;

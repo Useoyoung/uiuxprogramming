@@ -501,6 +501,26 @@ body.dark #recording-dialog{
     margin-top: 20px;
 }
 
+.draft-notice{
+    display: flex;
+    justify-content: space-between;
+    gap: 16px;
+    width: min(750px, calc(100% - 32px));
+    margin: 20px auto 0;
+    padding: 14px 18px;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    background: var(--surface-soft);
+}
+.draft-notice p{
+    margin: 0;
+}
+.draft-notice:has(p:empty){
+    margin-top: 0;
+    padding: 0;
+    border: 0;
+}
+
 .submit-status{
     min-height: 24px;
     margin: 14px 0 0;
@@ -833,6 +853,12 @@ body.dark .plant-dialog {
     margin-bottom: 10px;
     color: var(--muted);
     font-size: 13px;
+}
+
+@media (max-width: 900px){
+    .draft-notice{
+        flex-wrap: wrap;
+    }
 }
 
 @media (max-width: 700px){
