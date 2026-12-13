@@ -235,7 +235,7 @@
         <section class="step complete-step" data-step="4" hidden>
           <h3>반려 식물 설정이 완료되었습니다.</h3>
           <p id="complete-message">설정한 내용을 확인했습니다. 필요하면 다시 설정할 수 있습니다.</p>
-          <a class="saved-plants-link" href="#saved-plants">저장한 식물 정보 다시 보기</a>
+          <a class="saved-plants-link" href="#saved-plants">저장한 식물 정보 다시 보기 ↗</a>
           <div class="step-actions">
             <button id="restart-button" type="button">다시 설정하기</button>
             <button id="environment-start-button" type="button">환경 등록하기</button>
@@ -253,6 +253,13 @@
         <span class="progress__item environment-progress-item">4 · 내용 확인</span>
       </p>
 
+      <div class="draft-notice">
+        <p id="environment-draft-status" role="status" aria-live="polite"></p>
+        <button id="environment-draft-discard" type="button" hidden>
+          처음부터 입력하기
+        </button>
+      </div>
+      
       <section class="environment-step" data-step="1">
         <h3>어떤 식물을 키우고 있나요?</h3>
         <label for="plant-type">식물 종류</label>
@@ -366,7 +373,7 @@
       <section class="environment-step complete-step" data-step="5" hidden>
         <h3>일조량·환기 환경 등록이 완료되었습니다.</h3>
         <p>모든 내용을 확인했습니다. 필요하면 다시 설정할 수 있습니다.</p>
-
+        <a class="saved-plants-link" href="#saved-plants">저장한 식물 정보 다시 보기 ↗</a>
         <div class="step-actions">
           <button id="environment-restart-button" type="button">환경 다시 등록하기</button>
           <button id="environment-close-button" type="button">완료 화면 닫기</button>

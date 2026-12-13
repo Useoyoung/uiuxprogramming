@@ -1017,7 +1017,24 @@ const environmentSummaryVentilation = document.querySelector("#environment-summa
 
 const environmentData = {plantType: "", windowDirection: "", season: "", glassType: "", curtain: "", screen: "", shade: "", plantDistance: "", ventilation: ""};
 
+const environmentDraftKey = "plant-environment-draft-v1";
+const environmentDraftStatus = document.querySelector("#environment-draft-status");
+const environmentDraftDiscard = document.querySelector("#environment-draft-discard");
+const environmentRadioGroups = {
+    windowDirection: "window-direction",
+    season: "season",
+    glassType: "glass-type",
+    curtain: "curtain",
+    screen: "screen",
+    shade: "shade",
+    plantDistance: "plant-distance",
+    ventilation: "ventilation"
+};
+let currentEnvironmentStep = 0;
+
 function showEnvironmentStep(stepIndex) {
+    currentEnvironmentStep = stepIndex;
+    
     environmentSteps.forEach(function (step, index) {
         step.hidden = index !== stepIndex;
     });
@@ -1031,6 +1048,7 @@ environmentStartButton.addEventListener("click", function () {
     trainingFlow.hidden = true;
     environmentFlow.hidden = false;
     showEnvironmentStep(0);
+    saveEnvironmentDraft();
     environmentFlow.scrollIntoView({ behavior: "smooth" });
 });
 
@@ -1057,6 +1075,131 @@ document.querySelector("#plant-type-next").addEventListener("click", function ()
 const environmentNext = document.querySelector("#environment-next");
 const directionError = document.querySelector("#direction-error");
 
+function readEnvironmentValues() {
+    const values = {
+        plantType: plantTypeInput.value.trim()
+    };
+    
+    Object.entries(environmentRadioGroups).forEach(function ([dataKey, radioName]) {
+        const selected = environmentFlow.querySelector(
+            `input[name="${radioName}"]:checked`
+        );
+
+        values[dataKey] = selected ? selected.value : "";
+    });
+
+    return values;
+}
+
+function saveEnvironmentDraft() {
+    const values = readEnvironmentValues();
+
+    Object.assign(environmentData, values);
+
+    const hasInput = Object.values(values).some(function (value) {
+        return value !== "";
+    });
+
+    if (!hasInput) {
+        clearEnvironmentDraft();
+        return;
+    }
+
+    const draft = {
+        data: values,
+        step: currentEnvironmentStep,
+        planId: currentPlanId
+    };
+
+    try {
+        sessionStorage.setItem(environmentDraftKey, JSON.stringify(draft));
+        environmentDraftStatus.textContent = "작성 내용을 임시 보관했어요.";
+        environmentDraftDiscard.hidden = false;
+    } catch {
+        environmentDraftStatus.textContent = "임시 저장에 실패했어요. 새로고침하면 내용이 사라질 수 있어요.";
+    }
+}
+
+function clearEnvironmentDraft() {
+    try {
+        sessionStorage.removeItem(environmentDraftKey);
+    } catch {
+        return;
+    }
+
+    environmentDraftDiscard.hidden = true;
+    environmentDraftStatus.textContent = "";
+}
+
+function updateEnvironmentSummary() {
+    environmentSummaryPlant.textContent = environmentData.plantType;
+    environmentSummaryDirection.textContent = environmentData.windowDirection;
+    environmentSummarySeason.textContent = environmentData.season;
+    environmentSummaryGlass.textContent = environmentData.glassType;
+    environmentSummaryCurtain.textContent = environmentData.curtain;
+    environmentSummaryScreen.textContent = environmentData.screen;
+    environmentSummaryShade.textContent = environmentData.shade;
+    environmentSummaryDistance.textContent = environmentData.plantDistance;
+    environmentSummaryVentilation.textContent = environmentData.ventilation;
+}
+
+function restoreEnvironmentDraft() {
+    let draft;
+
+    try {
+        draft = JSON.parse(sessionStorage.getItem(environmentDraftKey) || "null");
+    } catch {
+        return;
+    }
+
+    if (!draft || !draft.data) return;
+
+    const planExists = plans.some(function (plan) {
+        return plan.id === draft.planId;
+    });
+
+    if (!planExists) {
+        clearEnvironmentDraft();
+        return;
+    }
+
+    currentPlanId = draft.planId;
+
+    Object.keys(environmentData).forEach(function (key) {
+        environmentData[key] =
+            typeof draft.data[key] === "string" ? draft.data[key] : "";
+    });
+
+    plantTypeInput.value = environmentData.plantType;
+
+    Object.entries(environmentRadioGroups).forEach(function ([dataKey, radioName]) {
+        const radios = environmentFlow.querySelectorAll(
+            `input[name="${radioName}"]`
+        );
+
+        radios.forEach(function (radio) {
+            radio.checked = radio.value === environmentData[dataKey];
+        });
+    });
+
+    const step =
+        Number.isInteger(draft.step) && draft.step >= 0 && draft.step <= 3
+            ? draft.step
+            : 0;
+
+    trainingFlow.hidden = true;
+    environmentFlow.hidden = false;
+
+    showEnvironmentStep(step);
+    updateEnvironmentSummary();
+
+    environmentDraftStatus.textContent = `작성 내용을 불러왔어요. ${step + 1}단계부터 이어서 작성하세요.`;
+    environmentDraftDiscard.hidden = false;
+}
+
+environmentFlow.addEventListener("input", saveEnvironmentDraft);
+environmentFlow.addEventListener("change", saveEnvironmentDraft);
+
 environmentNext.addEventListener("click", function () {
     const selectedDirection = document.querySelector('input[name="window-direction"]:checked');
     const selectedSeason = document.querySelector('input[name="season"]:checked');
@@ -1071,6 +1214,7 @@ environmentNext.addEventListener("click", function () {
     environmentData.season = selectedSeason.value;
 
     showEnvironmentStep(2);
+    saveEnvironmentDraft();
 });
 
 const environmentPrevButtons = environmentFlow.querySelectorAll(".environment-prev");
@@ -1084,6 +1228,7 @@ environmentPrevButtons.forEach(function (button) {
         );
 
         showEnvironmentStep(currentStep - 1);
+        saveEnvironmentDraft();
     });
 });
 
@@ -1120,6 +1265,7 @@ document.querySelector("#environment-confirm-button").addEventListener("click", 
     environmentSummaryVentilation.textContent = environmentData.ventilation;
 
     showEnvironmentStep(3);
+    saveEnvironmentDraft();
 });
 
 /*document.querySelector("#environment-finish-button").addEventListener("click", function () {
@@ -1160,17 +1306,26 @@ environmentFinishButton.addEventListener("click", function () {
 
         archiveStatus.textContent = `‘${savedPlan.title}’의 모든 정보를 저장했습니다.`;
 
+        currentFilter = "active";
+
+        filterButtons.forEach(function (button) {
+            const selected = button.dataset.filter === "active";
+            button.classList.toggle("is-active", selected);
+            button.setAttribute("aria-pressed", String(selected));
+        });
+
         renderPlans();
 
         environmentFlow.setAttribute("aria-busy", "false");
         environmentFinishButton.disabled = false;
         environmentFinishButton.textContent = "설정 완료하기";
+        clearEnvironmentDraft();
         showEnvironmentStep(4);
     }, 600);
 });
 
 
-document.querySelector("#environment-restart-button").addEventListener("click", function () {
+/*document.querySelector("#environment-restart-button").addEventListener("click", function () {
     environmentData.plantType = "";
     environmentData.windowDirection = "";
     environmentData.season = "";
@@ -1190,7 +1345,7 @@ document.querySelector("#environment-restart-button").addEventListener("click", 
         radio.checked = false;
     });
 
-    environmentSummaryPlant.textContent = "";
+    /*environmentSummaryPlant.textContent = "";
     environmentSummaryDirection.textContent = "";
     environmentSummarySeason.textContent = "";
     environmentSummaryGlass.textContent = "";
@@ -1199,8 +1354,87 @@ document.querySelector("#environment-restart-button").addEventListener("click", 
     environmentSummaryShade.textContent = "";
     environmentSummaryDistance.textContent = "";
     environmentSummaryVentilation.textContent = "";
+    updateEnvironmentSummary();
 
     showEnvironmentStep(0);
+    environmentFlow.scrollIntoView({ behavior: "smooth" });
+});*/
+
+function resetEnvironmentInputs() {
+    clearEnvironmentDraft();
+
+    Object.keys(environmentData).forEach(function (key) {
+        environmentData[key] = "";
+    });
+
+    plantTypeInput.value = "";
+
+    environmentFlow
+        .querySelectorAll('input[type="radio"]')
+        .forEach(function (radio) {
+            radio.checked = false;
+        });
+
+    plantTypeError.textContent = "";
+    directionError.textContent = "";
+    environmentError.textContent = "";
+    environmentSaveStatus.textContent = "";
+
+    updateEnvironmentSummary();
+    showEnvironmentStep(0);
+
+    environmentDraftStatus.textContent = "처음부터 입력할 수 있어요.";
+    plantTypeInput.focus();
+}
+
+/*environmentDraftDiscard.addEventListener("click", resetEnvironmentInputs);*/
+function clearEnvironmentRadio(dataKey) {
+    const radioName = environmentRadioGroups[dataKey];
+
+    environmentFlow.querySelectorAll(`input[name="${radioName}"]`).forEach(function (radio) {
+        radio.checked = false;
+    });
+
+    environmentData[dataKey] = "";
+}
+
+function resetCurrentEnvironmentStep() {
+    if (currentEnvironmentStep === 0) {
+        plantTypeInput.value = "";
+        environmentData.plantType = "";
+        plantTypeError.textContent = "";
+
+    } else if (currentEnvironmentStep === 1) {
+        clearEnvironmentRadio("windowDirection");
+        clearEnvironmentRadio("season");
+        directionError.textContent = "";
+
+    } else if (currentEnvironmentStep === 2) {
+        clearEnvironmentRadio("glassType");
+        clearEnvironmentRadio("curtain");
+        clearEnvironmentRadio("screen");
+        clearEnvironmentRadio("shade");
+        clearEnvironmentRadio("plantDistance");
+        clearEnvironmentRadio("ventilation");
+        environmentError.textContent = "";
+
+    } else {
+        environmentDraftStatus.textContent = "내용 확인 화면에는 입력 항목이 없어요. 이전 버튼을 눌러 수정할 단계를 선택하세요.";
+        return;
+    }
+
+    updateEnvironmentSummary();
+
+    saveEnvironmentDraft();
+
+    environmentDraftStatus.textContent = "현재 단계의 입력을 지웠어요. 다른 단계의 내용은 보관했습니다.";
+}
+
+environmentDraftDiscard.addEventListener("click", resetCurrentEnvironmentStep);
+
+
+document.querySelector("#environment-restart-button").addEventListener("click", function () {
+    resetEnvironmentInputs();
     environmentFlow.scrollIntoView({ behavior: "smooth" });
 });
 
@@ -1208,6 +1442,8 @@ document.querySelector("#environment-restart-button").addEventListener("click", 
 document.querySelector("#environment-close-button").addEventListener("click", function () {
     environmentFlow.hidden = true;
 });
+
+restoreEnvironmentDraft();
 
 /*console.log(typeof serviceName);
 console.log(typeof isSubcribed);
